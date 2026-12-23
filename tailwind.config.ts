@@ -13,7 +13,18 @@ export default {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ['"Avenir Next"', "Nunito Sans", "Segoe UI", "sans-serif"],
+        serif: ["Georgia", '"Iowan Old Style"', "Palatino", "serif"],
+      },
       colors: {
+        casa: {
+          ink: "#241c16",
+          paper: "#f6f1e7",
+          forest: "#1d3d32",
+          clay: "#c4552a",
+          sand: "#efe4d4",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

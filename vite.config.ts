@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8081,
     strictPort: true,
-    allowedHosts: ["localhost", "127.0.0.1", "::1", /\.trycloudflare\.com$/],
+    allowedHosts: ["localhost", "127.0.0.1", "::1"],
     hmr: {
       port: 8081,
       clientPort: 8081,
@@ -32,7 +32,7 @@ function expressPlugin(): Plugin {
     name: "express-plugin",
     apply: "serve", // Only apply during development (serve mode)
     configureServer(server) {
-      const app = createServer();
+      const app = createServer({ seedDemo: true });
 
       // Add Express app as middleware to Vite dev server
       server.middlewares.use(app);

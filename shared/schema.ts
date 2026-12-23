@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS properties (
   uf TEXT,
   link TEXT,
   imagem TEXT,
+  tem_foto INTEGER NOT NULL DEFAULT 0,
   descricao TEXT,
   modalidade TEXT,
   edital TEXT,
@@ -131,6 +132,15 @@ CREATE TABLE IF NOT EXISTS pending_subscriptions (
   status TEXT NOT NULL,
   subscriber_code TEXT,
   updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS property_photo_chunks (
+  property_id TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  mime TEXT NOT NULL,
+  data TEXT NOT NULL,
+  PRIMARY KEY (property_id, seq)
 );
 
 CREATE INDEX IF NOT EXISTS idx_properties_account ON properties(account_id);

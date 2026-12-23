@@ -7,6 +7,7 @@ import type { MatchRecord, Property, PublicUser, ReactionRecord } from "@shared/
 import { ApiError, api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { usePageTitle } from "@/lib/title";
+import { PropertyPhoto } from "@/components/PropertyPhoto";
 import { Button } from "@/components/ui/button";
 
 interface Portfolio {
@@ -88,7 +89,9 @@ export default function Match() {
       )}
 
       {current ? (
-        <article className="mt-6 max-w-xl rounded-3xl border border-casa-sand bg-white p-6">
+        <article className="mt-6 max-w-xl overflow-hidden rounded-3xl border border-casa-sand bg-white">
+          <PropertyPhoto property={current} large />
+          <div className="p-6">
           <p className="text-sm uppercase tracking-wide text-casa-clay">{current.destaque ? "Em destaque — curtida vira match" : "Sem destaque"}</p>
           <h2 className="mt-2 font-serif text-3xl">{current.nome}</h2>
           <p className="mt-2 text-2xl">{formatBRL(current.valorCentavos)}</p>
@@ -99,6 +102,7 @@ export default function Match() {
             <Button disabled={pending} onClick={() => react("like")}>Curtir</Button>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">{deck.length} imóvel(is) ainda sem opinião deste cliente.</p>
+          </div>
         </article>
       ) : (
         <p className="mt-6 text-sm text-muted-foreground">Nenhum imóvel novo para este cliente. As opiniões já dadas estão abaixo.</p>
@@ -109,7 +113,7 @@ export default function Match() {
         <ul className="mt-3 space-y-2">
           {matches.map((match) => {
             const property = data?.properties.find((item) => item.id === match.propertyId);
-            return <li key={match.propertyId} className="rounded-xl bg-white px-4 py-3">{property?.nome || "Imóvel"} · {property ? formatBRL(property.valorCentavos) : ""}</li>;
+            return <li key={match.propertyId} className="flex items-center gap-3 rounded-xl bg-white px-4 py-3">{property && <PropertyPhoto property={property} className="h-12 w-16 rounded-md" />} <span>{property?.nome || "Imóvel"} · {property ? formatBRL(property.valorCentavos) : ""}</span></li>;
           })}
           {matches.length === 0 && <li className="text-sm text-muted-foreground">Ainda não há match.</li>}
         </ul>

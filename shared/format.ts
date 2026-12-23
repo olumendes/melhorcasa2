@@ -11,7 +11,7 @@ export function isEmail(value: string): boolean {
 }
 
 export function safeHttpUrl(value: unknown): string {
-  const text = clip(value, 500);
+  const text = clip(value, 2000);
   if (/^https?:\/\//i.test(text)) return text;
   return "";
 }

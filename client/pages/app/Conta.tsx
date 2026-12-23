@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { loadConfig, type PublicConfig } from "@/lib/config";
 import { useSession } from "@/lib/session";
 import { usePageTitle } from "@/lib/title";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { Button } from "@/components/ui/button";
 
 const STATUS: Record<string, string> = {
@@ -52,15 +53,20 @@ export default function Conta() {
           <p className="mt-4 text-sm">Você usa a carteira de {account.name}. Quem assina é o corretor.</p>
         ) : (
           <div className="mt-4">
-            <p className="text-sm text-muted-foreground">
-              O pagamento acontece na Hotmart. Use o mesmo e-mail desta conta ({me.user.email}) para a assinatura liberar sozinha quando o pagamento for aprovado.
-            </p>
             {config?.checkoutUrl ? (
-              <Button asChild className="mt-3"><a href={config.checkoutUrl}>Assinar por {PLAN.priceLabel}/{PLAN.period}</a></Button>
-            ) : me.isAdmin ? (
-              <p className="mt-3 text-sm">O link de checkout ainda não foi configurado. Defina HOTMART_CHECKOUT_URL no ambiente, sem colocar a chave no código.</p>
+              <>
+                <p className="text-sm text-muted-foreground">
+                  O pagamento acontece na Hotmart. Use o mesmo e-mail desta conta ({me.user.email}) para a assinatura liberar sozinha quando o pagamento for aprovado.
+                </p>
+                <Button asChild className="mt-3"><a href={config.checkoutUrl}>Assinar por {PLAN.priceLabel}/{PLAN.period}</a></Button>
+              </>
             ) : (
-              <p className="mt-3 text-sm">O link de pagamento ainda não foi publicado.</p>
+              <>
+                <WhatsAppButton mode="access" className="bg-casa-clay text-white hover:bg-casa-clay/90">
+                  Fale com o Luan no WhatsApp para assinar
+                </WhatsAppButton>
+                {me.isAdmin && <p className="mt-3 text-sm text-muted-foreground">Quando houver o link da Hotmart, defina HOTMART_CHECKOUT_URL no ambiente.</p>}
+              </>
             )}
           </div>
         )}

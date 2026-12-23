@@ -114,6 +114,7 @@ function toProperty(row: Row, hideNotes: boolean): Property {
     uf: row.uf || "",
     link: row.link || "",
     imagem: row.imagem || "",
+    temFoto: Number(row.tem_foto) === 1,
     descricao: row.descricao || "",
     modalidade: row.modalidade || "",
     edital: row.edital || "",
@@ -181,7 +182,7 @@ export function draftFromBody(body: Record<string, unknown>, origin: PropertyOri
     cidade: clip(body.cidade, 120),
     uf: clip(body.uf, 2),
     link: clip(body.link, 500),
-    imagem: clip(body.imagem, 500),
+    imagem: clip(body.imagem, 2000),
     descricao: clip(body.descricao, 2000),
     modalidade: clip(body.modalidade, 120),
     edital: clip(body.edital, 80),
@@ -214,6 +215,7 @@ async function insertProperty(db: SqlDb, accountId: string, draft: PropertyDraft
   return {
     id,
     ...draft,
+    temFoto: false,
     prioridade: 0,
     createdAt,
   };
@@ -584,7 +586,7 @@ export async function updateProperty(db: SqlDb, auth: AuthContext, propertyId: s
       JSON.stringify(merged.tags), merged.notas, propertyId, auth.account.id,
     ],
   );
-  const property = { ...merged, id: propertyId, prioridade: current.prioridade, createdAt: current.createdAt };
+  const property = { ...merged, id: propertyId, temFoto: current.temFoto, prioridade: current.prioridade, createdAt: current.createdAt };
   if (merged.destaque !== current.destaque) {
     const likes = await db.all<{ user_id: string }>(
       `SELECT user_id FROM reactions WHERE property_id = ? AND kind = 'like' AND account_id = ?`,
@@ -604,7 +606,62 @@ export async function deleteProperty(db: SqlDb, auth: AuthContext, propertyId: s
   await db.run(`DELETE FROM matches WHERE property_id = ?`, [propertyId]);
   await db.run(`DELETE FROM savings_goals WHERE property_id = ?`, [propertyId]);
   await db.run(`DELETE FROM alerts WHERE property_id = ?`, [propertyId]);
+  await db.run(`DELETE FROM property_photo_chunks WHERE property_id = ? AND account_id = ?`, [propertyId, auth.account.id]);
   await db.run(`DELETE FROM properties WHERE id = ? AND account_id = ?`, [propertyId, auth.account.id]);
+}
+
+const PHOTO_CHUNK = 48_000;
+const MAX_PHOTO_BYTES = 300 * 1024;
+
+function decodePhoto(base64: string): Uint8Array {
+  const cleaned = base64.replace(/\s/g, "");
+  if (!cleaned || cleaned.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+    throw new HttpError(400, "Arquivo de foto inválido");
+  }
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+export async function savePropertyPhoto(db: SqlDb, auth: AuthContext, propertyId: string, base64: string, mime: string): Promise<void> {
+  requireOwner(auth);
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+    throw new HttpError(400, "Use uma foto JPG, PNG ou WebP");
+  }
+  const property = await db.get(`SELECT id FROM properties WHERE id = ? AND account_id = ?`, [propertyId, auth.account.id]);
+  if (!property) throw new HttpError(404, "Imóvel não encontrado");
+  const cleaned = String(base64 || "").replace(/\s/g, "");
+  const bytes = decodePhoto(cleaned);
+  if (bytes.length > MAX_PHOTO_BYTES) throw new HttpError(400, "A foto precisa ter no máximo 300 KB");
+  await db.run(`DELETE FROM property_photo_chunks WHERE property_id = ? AND account_id = ?`, [propertyId, auth.account.id]);
+  let seq = 0;
+  for (let index = 0; index < cleaned.length; index += PHOTO_CHUNK) {
+    await db.run(
+      `INSERT INTO property_photo_chunks (property_id, account_id, seq, mime, data) VALUES (?, ?, ?, ?, ?)`,
+      [propertyId, auth.account.id, seq, mime, cleaned.slice(index, index + PHOTO_CHUNK)],
+    );
+    seq += 1;
+  }
+  await db.run(`UPDATE properties SET tem_foto = 1 WHERE id = ? AND account_id = ?`, [propertyId, auth.account.id]);
+}
+
+export async function readPropertyPhoto(db: SqlDb, accountId: string, propertyId: string): Promise<{ mime: string; bytes: Uint8Array } | null> {
+  const rows = await db.all<{ mime: string; data: string }>(
+    `SELECT mime, data FROM property_photo_chunks WHERE property_id = ? AND account_id = ? ORDER BY seq`,
+    [propertyId, accountId],
+  );
+  if (!rows.length) return null;
+  const bytes = decodePhoto(rows.map((row) => row.data).join(""));
+  return { mime: rows[0].mime || "image/jpeg", bytes };
+}
+
+export async function deletePropertyPhoto(db: SqlDb, auth: AuthContext, propertyId: string): Promise<void> {
+  requireOwner(auth);
+  const property = await db.get(`SELECT id FROM properties WHERE id = ? AND account_id = ?`, [propertyId, auth.account.id]);
+  if (!property) throw new HttpError(404, "Imóvel não encontrado");
+  await db.run(`DELETE FROM property_photo_chunks WHERE property_id = ? AND account_id = ?`, [propertyId, auth.account.id]);
+  await db.run(`UPDATE properties SET tem_foto = 0 WHERE id = ? AND account_id = ?`, [propertyId, auth.account.id]);
 }
 
 export async function reorderProperties(db: SqlDb, auth: AuthContext, ids: unknown): Promise<void> {

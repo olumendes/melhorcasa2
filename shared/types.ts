@@ -55,6 +55,7 @@ export interface Property {
   uf: string;
   link: string;
   imagem: string;
+  temFoto: boolean;
   descricao: string;
   modalidade: string;
   edital: string;

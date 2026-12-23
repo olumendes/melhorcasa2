@@ -26,7 +26,7 @@ Na primeira vez o servidor cria `data/melhor-casa.sqlite` (fora do Git) e uma co
 
 A senha da demonstração só aparece na tela de login quando o site está em localhost. Não ligue `SEED_DEMO` em produção. Para recomeçar do zero, apague a pasta `data/` e suba o servidor de novo.
 
-Também dá para criar outra conta em “Começar teste”. Ela nasce em teste de 14 dias e não vê a carteira da demonstração.
+Também dá para criar outra conta em “Começar teste”. Ela nasce pendente, pede o acesso no WhatsApp e não vê a carteira da demonstração.
 
 Comandos:
 
@@ -96,7 +96,7 @@ Isto ainda não foi publicado. Se o projeto `melhorcasa` já publica o branch `m
    - Node: 22 (`NODE_VERSION=22`, se o painel pedir)
 5. A pasta `functions/` na raiz vira a API. O arquivo `public/_redirects` manda as outras rotas para o `index.html`.
 6. Grave as variáveis da tabela acima. Não defina `SEED_DEMO`.
-7. O banco vazio cria as tabelas na primeira visita. Não há passo manual de SQL. O binding `DB` é lido em cada requisição, tanto no D1 quanto no SQLite de Durable Object do Worker de teste.
+7. O banco vazio cria as tabelas na primeira visita. Não há passo manual de SQL. O binding `DB` é lido em cada requisição, tanto no D1 quanto no SQLite de Durable Object do Worker de teste. Fotos enviadas pelo corretor ficam nesse banco, em pedaços, sem R2. Uma URL http(s) também serve.
 
 Deploy manual, quando você quiser:
 

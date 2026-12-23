@@ -7,4 +7,9 @@ export async function applySchema(db: SqlDb): Promise<void> {
     .map((statement) => statement.trim())
     .filter(Boolean);
   for (const statement of statements) await db.exec(statement);
+  try {
+    await db.exec("ALTER TABLE properties ADD COLUMN tem_foto INTEGER NOT NULL DEFAULT 0");
+  } catch (error) {
+    if (!/duplicate column/i.test(String(error))) throw error;
+  }
 }

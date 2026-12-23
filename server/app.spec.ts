@@ -296,4 +296,56 @@ describe("API multi-tenant", () => {
     });
     expect(selfBlock.status).toBe(400);
   });
+
+  it("guarda foto por URL ou arquivo, isolada por conta", async () => {
+    const api = app();
+    const dono = await register(api, "Dono", "dono@example.com");
+    const ana = await register(api, "Ana Correia", "ana@example.com");
+    const bruno = await register(api, "Bruno Lima", "bruno@example.com", "outra-senha");
+    await grant(api, dono.token, "ana@example.com", "active");
+    await grant(api, dono.token, "bruno@example.com", "active");
+    const auth = { authorization: `Bearer ${ana.token}`, "content-type": "application/json" };
+    const created = await jsonBody(await api.request("/api/properties", {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({
+        nome: "Casa com link",
+        valorCentavos: 10_000_000,
+        imagem: "javascript:alert(1)",
+      }),
+    }));
+    expect(created.property.imagem).toBe("");
+    expect(created.property.temFoto).toBe(false);
+    const withUrl = await jsonBody(await api.request(`/api/properties/${created.property.id}`, {
+      method: "PATCH",
+      headers: auth,
+      body: JSON.stringify({ imagem: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/A_standard_house.jpg/960px-A_standard_house.jpg" }),
+    }));
+    expect(withUrl.property.imagem).toContain("upload.wikimedia.org");
+
+    const raw = Buffer.alloc(70_000, 7);
+    const dataBase64 = raw.toString("base64");
+    const uploaded = await api.request(`/api/properties/${created.property.id}/foto`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ dataBase64, mime: "image/jpeg" }),
+    });
+    expect(uploaded.status).toBe(200);
+    const foto = await api.request(`/api/properties/${created.property.id}/foto`, { headers: { authorization: `Bearer ${ana.token}` } });
+    expect(foto.status).toBe(200);
+    expect(foto.headers.get("content-type")).toBe("image/jpeg");
+    expect(Buffer.from(await foto.arrayBuffer()).length).toBe(raw.length);
+    const listed = await jsonBody(await api.request("/api/properties", { headers: { authorization: `Bearer ${ana.token}` } }));
+    expect(listed.properties.find((item: { id: string }) => item.id === created.property.id).temFoto).toBe(true);
+    expect(JSON.stringify(listed)).not.toContain(dataBase64.slice(0, 80));
+    const foreign = await api.request(`/api/properties/${created.property.id}/foto`, { headers: { authorization: `Bearer ${bruno.token}` } });
+    expect(foreign.status).toBe(404);
+    const tooBig = Buffer.alloc(301 * 1024, 1).toString("base64");
+    const rejected = await api.request(`/api/properties/${created.property.id}/foto`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ dataBase64: tooBig, mime: "image/jpeg" }),
+    });
+    expect(rejected.status).toBe(400);
+  });
 });

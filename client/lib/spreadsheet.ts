@@ -35,6 +35,7 @@ export function downloadPortfolio(properties: Property[]) {
     Localização: property.localizacao,
     Tipo: property.tipo,
     Link: property.link,
+    Imagem: property.imagem,
     Modalidade: property.modalidade,
     Matrícula: property.matricula,
     Edital: property.edital,

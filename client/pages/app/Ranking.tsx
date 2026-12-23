@@ -7,6 +7,7 @@ import type { Property, PublicUser, ReactionRecord } from "@shared/types";
 import { ApiError, api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { usePageTitle } from "@/lib/title";
+import { PropertyPhoto } from "@/components/PropertyPhoto";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -109,10 +110,13 @@ export default function Ranking() {
             className="rounded-2xl border border-casa-sand bg-white p-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex gap-3">
+                <PropertyPhoto property={item.property} className="h-16 w-24 rounded-md" />
               <div>
                 <p className="text-sm text-muted-foreground">{me?.user.role === "owner" ? "Arraste · " : ""}Prioridade {index + 1}</p>
                 <h2 className="font-serif text-2xl">{item.property.nome}</h2>
                 <p className="text-sm text-muted-foreground">{propertyPlace(item.property)} · {formatBRL(item.property.valorCentavos)}</p>
+              </div>
               </div>
               <p className="font-serif text-4xl text-casa-forest">{item.score.score}</p>
             </div>

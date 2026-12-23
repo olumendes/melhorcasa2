@@ -8,6 +8,8 @@ import { ApiError, api } from "@/lib/api";
 import { downloadPortfolio, readSpreadsheet } from "@/lib/spreadsheet";
 import { useSession } from "@/lib/session";
 import { usePageTitle } from "@/lib/title";
+import { PropertyPhoto } from "@/components/PropertyPhoto";
+import { compressImage } from "@/lib/photo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,6 +35,8 @@ const emptyForm = {
   tipo: "Apartamento",
   notas: "",
   destaque: false,
+  imagem: "",
+  temFoto: false,
 };
 
 export default function Carteira() {
@@ -45,6 +49,9 @@ export default function Carteira() {
   const [form, setForm] = useState(emptyForm);
   const [open, setOpen] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const [detail, setDetail] = useState<Property | null>(null);
 
   async function load() {
     setData(await api<Portfolio>("/api/properties"));
@@ -80,7 +87,11 @@ export default function Carteira() {
       tipo: property.tipo,
       notas: property.notas,
       destaque: property.destaque,
+      imagem: property.imagem,
+      temFoto: property.temFoto,
     });
+    setPhotoFile(null);
+    setRemovePhoto(false);
     setOpen(true);
   }
 
@@ -100,12 +111,24 @@ export default function Carteira() {
       tipo: form.tipo,
       notas: form.notas,
       destaque: form.destaque,
+      imagem: form.imagem,
     };
     try {
+      let savedId = form.id;
       if (form.id) await api(`/api/properties/${form.id}`, { method: "PATCH", body: JSON.stringify(payload) });
-      else await api("/api/properties", { method: "POST", body: JSON.stringify(payload) });
+      else {
+        const created = await api<{ property: Property }>("/api/properties", { method: "POST", body: JSON.stringify(payload) });
+        savedId = created.property.id;
+      }
+      if (removePhoto) await api(`/api/properties/${savedId}/foto`, { method: "DELETE" });
+      if (photoFile) {
+        const compressed = await compressImage(photoFile);
+        await api(`/api/properties/${savedId}/foto`, { method: "POST", body: JSON.stringify(compressed) });
+      }
       toast.success(form.id ? "Imóvel atualizado" : "Imóvel cadastrado");
       setOpen(false);
+      setPhotoFile(null);
+      setRemovePhoto(false);
       setForm(emptyForm);
       await load();
     } catch (error) {
@@ -138,7 +161,7 @@ export default function Carteira() {
         </div>
         {owner && (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => { setForm(emptyForm); setOpen(true); }}>Novo imóvel</Button>
+            <Button onClick={() => { setForm(emptyForm); setPhotoFile(null); setRemovePhoto(false); setOpen(true); }}>Novo imóvel</Button>
             <Button variant="outline" onClick={() => data && downloadPortfolio(data.properties)}>Exportar Excel</Button>
             <label className="inline-flex h-10 cursor-pointer items-center rounded-md border border-input px-3 text-sm">
               Importar planilha
@@ -180,6 +203,23 @@ export default function Carteira() {
           <Input value={form.cidade} onChange={(event) => setForm({ ...form, cidade: event.target.value })} placeholder="Cidade" aria-label="Cidade" />
           <Input value={form.uf} onChange={(event) => setForm({ ...form, uf: event.target.value })} placeholder="UF" aria-label="UF" />
           <Input className="md:col-span-2" value={form.localizacao} onChange={(event) => setForm({ ...form, localizacao: event.target.value })} placeholder="Endereço" aria-label="Endereço" />
+          <Input className="md:col-span-2" value={form.imagem} onChange={(event) => setForm({ ...form, imagem: event.target.value })} placeholder="URL da foto" aria-label="URL da foto" />
+          <label className="text-sm md:col-span-2">
+            Enviar foto (JPG, PNG ou WebP)
+            <input
+              className="mt-1 block w-full text-sm"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Enviar foto"
+              onChange={(event) => setPhotoFile(event.target.files?.[0] || null)}
+            />
+          </label>
+          {form.temFoto && (
+            <label className="flex items-center gap-2 text-sm md:col-span-2">
+              <input type="checkbox" checked={removePhoto} onChange={(event) => setRemovePhoto(event.target.checked)} />
+              Remover foto enviada
+            </label>
+          )}
           <Textarea className="md:col-span-4" value={form.notas} onChange={(event) => setForm({ ...form, notas: event.target.value })} placeholder="Notas internas" aria-label="Notas" />
           <label className="flex items-center gap-2 text-sm md:col-span-2">
             <input type="checkbox" checked={form.destaque} onChange={(event) => setForm({ ...form, destaque: event.target.checked })} />
@@ -195,9 +235,18 @@ export default function Carteira() {
       <div className="mt-6 space-y-3 md:hidden">
         {visible.map((property) => (
           <article key={property.id} className="rounded-2xl border border-casa-sand bg-white p-4">
-            <p className="font-medium">{property.nome}</p>
-            <p className="text-sm text-muted-foreground">{propertyPlace(property)}</p>
-            <p className="mt-1">{formatBRL(property.valorCentavos)}</p>
+            <div className="flex gap-3">
+              <PropertyPhoto property={property} className="h-20 w-24 rounded-lg" />
+              <div>
+                <p className="font-medium">{property.nome}</p>
+                <p className="text-sm text-muted-foreground">{propertyPlace(property)}</p>
+                <p className="mt-1">{formatBRL(property.valorCentavos)}</p>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setDetail(property)}>Detalhes</Button>
+              {owner && <Button size="sm" variant="outline" onClick={() => edit(property)}>Editar</Button>}
+            </div>
             <div className="mt-3 flex gap-2">
               <Button size="sm" onClick={async () => {
                 await api(`/api/properties/${property.id}/reactions`, { method: "POST", body: JSON.stringify({ kind: "like" }) });
@@ -229,8 +278,14 @@ export default function Carteira() {
               return (
                 <tr key={property.id} className="border-b last:border-0">
                   <td className="px-3 py-3">
-                    <p className="font-medium">{property.nome}</p>
-                    <p className="text-muted-foreground">{propertyPlace(property)}</p>
+                    <div className="flex items-center gap-3">
+                      <PropertyPhoto property={property} className="h-14 w-20 rounded-md" />
+                      <div>
+                        <p className="font-medium">{property.nome}</p>
+                        <p className="text-muted-foreground">{propertyPlace(property)}</p>
+                        <button type="button" className="text-xs underline" onClick={() => setDetail(property)}>Detalhes</button>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-3">{formatBRL(property.valorCentavos)}</td>
                   <td className="px-3 py-3">{[property.m2 && `${property.m2} m²`, property.quartos && `${property.quartos} quartos`, property.modalidade].filter(Boolean).join(" · ")}</td>
@@ -304,6 +359,19 @@ export default function Carteira() {
           </tbody>
         </table>
       </div>
+      {detail && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-4 sm:items-center" role="dialog" aria-label="Detalhe do imóvel">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-4">
+            <PropertyPhoto property={detail} large className="rounded-xl" />
+            <h2 className="mt-4 font-serif text-3xl">{detail.nome}</h2>
+            <p className="mt-1 text-xl">{formatBRL(detail.valorCentavos)}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{propertyPlace(detail)}</p>
+            <p className="mt-3 text-sm">{[detail.m2 && `${detail.m2} m²`, detail.quartos && `${detail.quartos} quartos`, detail.banheiros && `${detail.banheiros} banheiros`, detail.vagas && `${detail.vagas} vagas`].filter(Boolean).join(" · ")}</p>
+            {detail.notas && <p className="mt-3 text-sm">{detail.notas}</p>}
+            <Button className="mt-4" variant="outline" onClick={() => setDetail(null)}>Fechar</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -17,11 +17,13 @@ import {
   createProperty,
   deleteClient,
   deleteProperty,
+  deletePropertyPhoto,
   deleteSession,
   depositSavings,
   draftFromBody,
   getSavings,
   importProperties,
+  readPropertyPhoto,
   listAccountsForAdmin,
   listAlerts,
   listClients,
@@ -32,6 +34,7 @@ import {
   markAllAlertsRead,
   registerOwner,
   reorderProperties,
+  savePropertyPhoto,
   setAccountAccess,
   setReaction,
   setSavingsGoal,
@@ -229,6 +232,27 @@ export function createApp(db: SqlDb, options: AppOptions = {}) {
   app.delete("/api/properties/:id", async (c) => {
     const auth = guard(c);
     await deleteProperty(db, auth, c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/properties/:id/foto", async (c) => {
+    const auth = guard(c);
+    const photo = await readPropertyPhoto(db, auth.account.id, c.req.param("id"));
+    if (!photo) return c.json({ error: "Sem foto" }, 404);
+    const body = photo.bytes.buffer.slice(photo.bytes.byteOffset, photo.bytes.byteOffset + photo.bytes.byteLength) as ArrayBuffer;
+    return c.body(body, 200, { "Content-Type": photo.mime });
+  });
+
+  app.post("/api/properties/:id/foto", async (c) => {
+    const auth = guard(c);
+    const body = await readBody(c);
+    await savePropertyPhoto(db, auth, c.req.param("id"), String(body.dataBase64 || ""), String(body.mime || ""));
+    return c.json({ ok: true });
+  });
+
+  app.delete("/api/properties/:id/foto", async (c) => {
+    const auth = guard(c);
+    await deletePropertyPhoto(db, auth, c.req.param("id"));
     return c.json({ ok: true });
   });
 

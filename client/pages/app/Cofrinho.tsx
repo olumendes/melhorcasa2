@@ -6,6 +6,7 @@ import type { Property, ReactionRecord, SavingsState } from "@shared/types";
 import { ApiError, api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { usePageTitle } from "@/lib/title";
+import { PropertyPhoto } from "@/components/PropertyPhoto";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -86,7 +87,9 @@ export default function Cofrinho() {
           const missing = Math.max(0, total - savings.totalCentavos);
           const monthly = goal ? Math.round(missing / monthsUntil(goal.targetDate)) : 0;
           return (
-            <li key={property.id} className="rounded-2xl bg-white p-4">
+            <li key={property.id} className="flex gap-3 rounded-2xl bg-white p-4">
+              <PropertyPhoto property={property} className="h-16 w-24 rounded-md" />
+              <div>
               <p className="font-medium">{property.nome}</p>
               <p className="text-sm text-muted-foreground">{propertyPlace(property)} · {formatBRL(property.valorCentavos)}</p>
               <p className="mt-2 text-sm">Para entrar: {formatBRL(total)} · Falta {formatBRL(missing)}</p>
@@ -105,6 +108,7 @@ export default function Cofrinho() {
                 />
               </label>
               {goal && <p className="mt-2 text-sm">Cerca de {formatBRL(monthly)} por mês até {new Date(`${goal.targetDate}T00:00:00`).toLocaleDateString("pt-BR")}.</p>}
+              </div>
             </li>
           );
         })}
